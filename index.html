@@ -60,7 +60,7 @@ body.ct{background:#14161c;padding:12px;font-size:14px}
 const KEY='neugets-score', bc=new BroadcastChannel('neugets');
 const mkP=n=>Array.from({length:n},()=>({n:'',name:'',pts:0,f:0}));
 const def=()=>({period:1,clockMs:600000,running:false,t0:0,showStats:false,autoHl:true,flash:null,tmShow:null,
- title:'UNSS · Journal Neuget's,p:{h:mkP(12),a:mkP(12)},
+ title:'UNSS · Journal Neuget\'s',p:{h:mkP(12),a:mkP(12)},
  h:{n:'Lycée',s:0,f:0,t:0,c:'#e63946'},a:{n:'Adversaire',s:0,f:0,t:0,c:'#1d70f5'}});
 let S;try{S=Object.assign(def(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=def()}
 ['h','a'].forEach(k=>{while(S.p[k].length<12)S.p[k].push({n:'',name:'',pts:0,f:0})});
