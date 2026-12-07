@@ -37,9 +37,10 @@ body.ov{background:transparent;overflow:hidden}
 .hsc .hs{font-size:120px;font-weight:700;line-height:1;min-width:150px;text-align:center}
 .cols{display:flex;gap:40px;width:100%}
 .col{flex:1;border-top:8px solid var(--c);background:#ffffff0d;border-radius:0 0 10px 10px;padding:8px 22px 12px}
-.pl{display:grid;grid-template-columns:60px 1fr 90px 90px;font-size:26px;padding:3px 0;border-bottom:1px solid #ffffff14}
+.pl{display:grid;grid-template-columns:60px 1fr 90px 90px;font-size:23px;padding:3px 0;border-bottom:1px solid #ffffff14}
 .pl.h{font-size:16px;color:#9aa;text-transform:uppercase;border:0}.pl b{color:#ffd166;text-align:center}.pl em{font-style:normal;text-align:center}.pl i{font-style:normal;color:#9aa}
 .pl.h span:nth-child(n+3){text-align:center}
+.cols.dense .pl{font-size:19px;padding:1px 0}
 /* ---------- CONTROL ---------- */
 body.ct{background:#14161c;padding:12px;font-size:14px}
 .ct h3{font-size:13px;color:#9aa;margin:10px 0 6px;text-transform:uppercase}
@@ -50,18 +51,19 @@ body.ct{background:#14161c;padding:12px;font-size:14px}
 .ct input{background:#0d0f14;color:#fff;border:1px solid #3a4152;border-radius:6px;padding:6px;width:100%;margin-bottom:4px}
 .ct input[type=color]{padding:0;height:28px}.ct input[type=checkbox]{width:auto;margin:0 6px 0 0}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.big-n{font-size:34px;font-weight:700;text-align:center}
-.pr{flex-wrap:nowrap;margin-bottom:2px}.pr button{padding:5px 8px;margin:1px}.pr input{margin:0}.pr .nm{width:42px}.pr b{min-width:24px;text-align:center}
+.pr{flex-wrap:nowrap;margin-bottom:2px}.pr button{padding:5px 8px;margin:1px}.pr input{margin:0}.pr .nm{width:42px}.pr b{min-width:24px;text-align:center}.pr .x{background:#3a2227;padding:5px 8px}
 </style></head>
 <body>
 <img class="logo" src="logo.png" alt="" onerror="this.style.display='none'">
 <div id="app"></div>
 <script>
 const KEY='neugets-score', bc=new BroadcastChannel('neugets');
-const mkP=()=>Array.from({length:8},()=>({n:'',name:'',pts:0,f:0}));
-const def=()=>({sport:'basket',period:1,clockMs:600000,running:false,t0:0,sh:0,sa:0,srv:'h',showStats:false,autoHl:true,flash:null,tmShow:null,
- title:'UNSS · Journal des Neugets',p:{h:mkP(),a:mkP()},
+const mkP=n=>Array.from({length:n},()=>({n:'',name:'',pts:0,f:0}));
+const def=()=>({period:1,clockMs:600000,running:false,t0:0,showStats:false,autoHl:true,flash:null,tmShow:null,
+ title:'UNSS · Journal des Neugets',p:{h:mkP(12),a:mkP(12)},
  h:{n:'Lycée',s:0,f:0,t:0,c:'#e63946'},a:{n:'Adversaire',s:0,f:0,t:0,c:'#1d70f5'}});
 let S;try{S=Object.assign(def(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=def()}
+['h','a'].forEach(k=>{while(S.p[k].length<12)S.p[k].push({n:'',name:'',pts:0,f:0})});
 const mode=location.hash.includes('control')?'ct':'ov';
 document.body.className=mode;
 const rem=()=>S.running?Math.max(0,S.clockMs-(Date.now()-S.t0)):S.clockMs;
@@ -69,7 +71,7 @@ const fmt=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%6
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}bc.postMessage(S);render()}
-const per=()=>S.sport==='volley'?'Set '+(S.sh+S.sa+1):(S.period>4?'Prol.':'Q'+S.period);
+const per=()=>S.period>4?'Prol.':'Q'+S.period;
 const hTitle=()=>S.period===2?'Mi-temps':S.period===4?'Fin du match':S.period>4?'Fin de la prolongation':'Fin du Q'+S.period;
 const LBL={1:'Lancer franc',2:'Panier à 2 points',3:'Panier à 3 points'};
 const dots=(n,max,cls)=>Array.from({length:max},(_,i)=>'<span class="dot '+(i<n?cls:'')+'"></span>').join('');
@@ -77,58 +79,56 @@ let prev={h:0,a:0},hlShown=false;
 const flashOn=()=>S.flash&&Date.now()-S.flash.ts<6000;
 
 function renderOv(){
- const v=S.sport==='volley', pop=k=>S[k].s!==prev[k]?' pop':'';
+ const pop=k=>S[k].s!==prev[k]?' pop':'';
  prev={h:S.h.s,a:S.a.s};
- if(S.showStats&&!v){
+ if(S.showStats){
   const col=k=>`<div class="col" style="--c:${S[k].c}"><div class="pl h"><span>N°</span><span>Joueur</span><span>Points</span><span>Fautes</span></div>`+
    (S.p[k].filter(p=>p.n||p.name).sort((a,b)=>b.pts-a.pts).map(p=>`<div class="pl"><i>${esc(p.n)}</i><span>${esc(p.name)}</span><b>${p.pts}</b><em>${p.f||0}</em></div>`).join('')||'<div class="pl"><i></i><span>—</span></div>')+'</div>';
   $('app').innerHTML=`<div class="half"><div class="hpill">${hTitle()}</div>
    <div class="hsc"><div class="hn" style="--c:${S.h.c}">${esc(S.h.n)}</div><div class="hs">${S.h.s}</div><div class="hs">${S.a.s}</div><div class="hn" style="--c:${S.a.c}">${esc(S.a.n)}</div></div>
-   <div class="cols">${col('h')}${col('a')}</div></div>`;
+   <div class="cols${Math.max(S.p.h.filter(p=>p.n||p.name).length,S.p.a.filter(p=>p.n||p.name).length)>12?' dense':''}">${col('h')}${col('a')}</div></div>`;
   return}
  const team=(k,r)=>`<div class="tb${r?' r':''}" style="--c:${S[k].c}"><span class="n">${esc(S[k].n)}</span><span class="s${pop(k)}">${S[k].s}</span></div>`;
- const sub=k=>(v?`Sets ${dots(S['s'+k],3,'on')} · `:`Fautes ${dots(S[k].f,5,S[k].f>=5?'red':'on')} · `)+`TM ${dots(S[k].t,v?2:3,'on')}${v&&S.srv===k?' 🏐':''}`;
+ const sub=k=>`Fautes ${dots(S[k].f,5,S[k].f>=5?'red':'on')} · TM ${dots(S[k].t,3,'on')}`;
  hlShown=!!flashOn();
  let top=`<div class="chip">${esc(S.title)}</div>`;
- if(hlShown){const f=S.flash,p=S.p[f.k][f.i];
+ if(hlShown){const f=S.flash,p=S.p[f.k][f.i]||{pts:0};
   top=`<div class="hl"><div class="a" style="--c:${S[f.k].c}"><b>${p.n?'#'+esc(p.n)+' ':''}${esc(p.name||'Joueur')}</b><small>${LBL[f.d]||''}</small></div><div class="b"><b>${p.pts}</b><small>PTS</small></div></div>`}
  const tm=S.tmShow?`<div class="tmb"><div style="background:${S[S.tmShow].c}"><small>${esc(S[S.tmShow].n)}</small><b>TEMPS MORT</b></div><div class="sc"><span style="background:${S.h.c}">${S.h.s}</span><span style="background:${S.a.c}">${S.a.s}</span></div></div>`:'';
  $('app').innerHTML=tm+`<div class="wrap">${top}
- <div class="bar">${team('h')}<div class="mid"><div class="per">${per()}</div>${v?'':'<div class="clk">'+fmt(rem())+'</div>'}</div>${team('a',1)}</div>
+ <div class="bar">${team('h')}<div class="mid"><div class="per">${per()}</div><div class="clk">${fmt(rem())}</div></div>${team('a',1)}</div>
  <div class="sub"><span>${sub('h')}</span><span>${sub('a')}</span></div></div>`;
 }
-const tickOv=()=>{if(S.sport!=='volley'&&!S.showStats&&hlShown!==!!flashOn())return renderOv();const c=document.querySelector('.clk');if(c)c.textContent=fmt(rem())};
+const tickOv=()=>{if(!S.showStats&&hlShown!==!!flashOn())return renderOv();const c=document.querySelector('.clk');if(c)c.textContent=fmt(rem())};
 
 /* ---- actions ---- */
 const add=(k,f,d)=>{S[k][f]=Math.max(0,S[k][f]+d);save()};
 function pl(k,i,d){const P=S.p[k][i];if(P.pts+d<0)return;P.pts+=d;S[k].s=Math.max(0,S[k].s+d);if(d>0&&S.autoHl)S.flash={k,i,d,ts:Date.now()};save()}
 function pf(k,i,d){const P=S.p[k][i];P.f=Math.max(0,(P.f||0)+d);S[k].f=Math.max(0,S[k].f+d);save()}
+function addP(k){S.p[k].push({n:'',name:'',pts:0,f:0});save()}
+function delP(k,i){const P=S.p[k][i];if((P.pts||P.f)&&!confirm('Ce joueur a des points ou des fautes. Le supprimer quand même ?'))return;S.p[k].splice(i,1);if(S.flash)S.flash=null;save()}
 function tm(k){S[k].t++;if(S.running){S.clockMs=rem();S.running=false}S.tmShow=k;save()}
 function clock(){if(S.running){S.clockMs=rem();S.running=false}else if(S.clockMs>0){S.t0=Date.now();S.running=true}S.tmShow=null;save()}
 function setClock(){const [m,s]=$('tm').value.split(':').map(Number);S.running=false;S.clockMs=((m||0)*60+(s||0))*1000;save()}
-function setSport(x){S.sport=x;S.clockMs=x==='basket'?600000:0;S.running=false;save()}
-function setSet(w){S[w==='h'?'sh':'sa']++;S.h.s=S.a.s=0;S.h.t=S.a.t=0;save()}
-function reset(){if(confirm('Remettre le match à zéro ?')){const o=S;S={...def(),sport:o.sport,title:o.title,autoHl:o.autoHl,h:{...def().h,n:o.h.n,c:o.h.c},a:{...def().a,n:o.a.n,c:o.a.c}};
- ['h','a'].forEach(k=>S.p[k]=o.p[k].map(p=>({...p,pts:0,f:0})));S.clockMs=S.sport==='basket'?600000:0;save()}}
+function reset(){if(confirm('Remettre le match à zéro ?')){const o=S;S={...def(),title:o.title,autoHl:o.autoHl,h:{...def().h,n:o.h.n,c:o.h.c},a:{...def().a,n:o.a.n,c:o.a.c}};
+ ['h','a'].forEach(k=>S.p[k]=o.p[k].map(p=>({...p,pts:0,f:0})));save()}}
 const field=(k,f,v)=>{S[k][f]=v;save()};
 
 function renderCt(){
  if(document.activeElement&&document.activeElement.tagName==='INPUT'&&document.activeElement.type!=='checkbox')return updClock();
- const v=S.sport==='volley';
- const players=k=>v?'':`<h3>Joueurs</h3>`+S.p[k].map((p,i)=>`<div class="row pr"><input class="nm" placeholder="n°" value="${esc(p.n)}" onchange="S.p['${k}'][${i}].n=this.value;save()"><input placeholder="Nom" value="${esc(p.name)}" onchange="S.p['${k}'][${i}].name=this.value;save()"><b>${p.pts}</b><button onclick="pl('${k}',${i},1)">+1</button><button onclick="pl('${k}',${i},2)">+2</button><button onclick="pl('${k}',${i},3)">+3</button><button onclick="pl('${k}',${i},-1)">−1</button><button class="warn" title="Faute +1" onclick="pf('${k}',${i},1)">F${p.f||0}</button><button title="Faute −1" onclick="pf('${k}',${i},-1)">−F</button></div>`).join('');
+ const players=k=>`<h3>Joueurs (${S.p[k].length})</h3>`+S.p[k].map((p,i)=>`<div class="row pr"><input class="nm" placeholder="n°" value="${esc(p.n)}" onchange="S.p['${k}'][${i}].n=this.value;save()"><input placeholder="Nom" value="${esc(p.name)}" onchange="S.p['${k}'][${i}].name=this.value;save()"><b>${p.pts}</b><button onclick="pl('${k}',${i},1)">+1</button><button onclick="pl('${k}',${i},2)">+2</button><button onclick="pl('${k}',${i},3)">+3</button><button onclick="pl('${k}',${i},-1)">−1</button><button class="warn" title="Faute +1" onclick="pf('${k}',${i},1)">F${p.f||0}</button><button title="Faute −1" onclick="pf('${k}',${i},-1)">−F</button><button class="x" title="Supprimer ce joueur" onclick="delP('${k}',${i})">✕</button></div>`).join('')+`<button class="big" onclick="addP('${k}')">+ Ajouter un joueur</button>`;
  const col=k=>`<div class="card"><div class="row" style="flex-wrap:nowrap"><input value="${esc(S[k].n)}" onchange="field('${k}','n',this.value)"><input type="color" style="width:50px" value="${S[k].c}" onchange="field('${k}','c',this.value)"></div>
  <div class="big-n">${S[k].s}</div><div style="text-align:center">
- ${v?'':`<button onclick="add('${k}','s',3)">+3</button><button onclick="add('${k}','s',2)">+2</button>`}<button onclick="add('${k}','s',1)">+1</button><button onclick="add('${k}','s',-1)">−1</button></div>
+ <button onclick="add('${k}','s',3)">+3</button><button onclick="add('${k}','s',2)">+2</button><button onclick="add('${k}','s',1)">+1</button><button onclick="add('${k}','s',-1)">−1</button></div>
  <h3>Temps morts (${S[k].t})</h3><button class="warn" onclick="tm('${k}')">Appeler un temps mort</button><button onclick="add('${k}','t',-1)">−</button>
- ${v?`<button onclick="setSet('${k}')">Set gagné</button><button onclick="S.srv='${k}';save()">Service</button>`:`<h3>Fautes d’équipe (${S[k].f})</h3><button onclick="add('${k}','f',1)">+</button><button onclick="add('${k}','f',-1)">−</button>`}
+ <h3>Fautes d’équipe (${S[k].f})</h3><button onclick="add('${k}','f',1)">+</button><button onclick="add('${k}','f',-1)">−</button>
  ${players(k)}</div>`;
- $('app').innerHTML=`<div class="row"><button class="${v?'':'big'}" onclick="setSport('basket')">Basket</button><button class="${v?'big':''}" onclick="setSport('volley')">Volley</button>
- <input style="flex:1" value="${esc(S.title)}" onchange="S.title=this.value;save()"></div>
- ${v?'':`<h3>Chrono · <span id="cl" style="font-size:22px"></span></h3>
+ $('app').innerHTML=`<div class="row"><input style="flex:1" value="${esc(S.title)}" onchange="S.title=this.value;save()"></div>
+ <h3>Chrono · <span id="cl" style="font-size:22px"></span></h3>
  <div class="row"><button id="pb" onclick="clock()"></button><input id="tm" style="width:90px" value="10:00"><button onclick="setClock()">Régler</button>
  <button onclick="S.period=Math.max(1,S.period-1);save()">Période −</button><button onclick="S.period++;save()">Période +</button></div>
  <div class="row" style="margin-top:6px"><button class="${S.showStats?'stop':'big'}" onclick="S.showStats=!S.showStats;save()">${S.showStats?'Masquer l’écran stats':'Afficher l’écran stats (mi-temps)'}</button>
- <label><input type="checkbox" ${S.autoHl?'checked':''} onchange="S.autoHl=this.checked;save()">Afficher le marqueur après chaque panier</label></div>`}
+ <label><input type="checkbox" ${S.autoHl?'checked':''} onchange="S.autoHl=this.checked;save()">Afficher le marqueur après chaque panier</label></div>
  ${S.tmShow?`<div class="row" style="margin-top:6px"><button class="stop" onclick="S.tmShow=null;save()">Fin du temps mort (retirer le bandeau)</button></div>`:''}
  <div class="grid" style="margin-top:10px">${col('h')}${col('a')}</div>
  <h3>&nbsp;</h3><button class="stop" onclick="reset()">Remise à zéro</button> <small>Espace = chrono</small>`;
