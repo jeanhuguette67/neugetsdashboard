@@ -41,6 +41,8 @@ body.ov{background:transparent;overflow:hidden}
 .pl.h{font-size:16px;color:#9aa;text-transform:uppercase;border:0}.pl b{color:#ffd166;text-align:center}.pl em{font-style:normal;text-align:center}.pl i{font-style:normal;color:#9aa}
 .pl.h span:nth-child(n+3){text-align:center}
 .cols.dense .pl{font-size:19px;padding:1px 0}
+.cols.vb .pl{grid-template-columns:60px 1fr 90px}
+.hist{font-size:26px;font-weight:700;color:#ffd166;margin:-4px 0 18px;letter-spacing:1px}
 /* ---------- CONTROL ---------- */
 body.ct{background:#14161c;padding:12px;font-size:14px}
 .ct h3{font-size:13px;color:#9aa;margin:10px 0 6px;text-transform:uppercase}
@@ -59,7 +61,7 @@ body.ct{background:#14161c;padding:12px;font-size:14px}
 <script>
 const KEY='neugets-score', bc=new BroadcastChannel('neugets');
 const mkP=n=>Array.from({length:n},()=>({n:'',name:'',pts:0,f:0}));
-const def=()=>({period:1,clockMs:600000,running:false,t0:0,showStats:false,autoHl:true,flash:null,tmShow:null,
+const def=()=>({period:1,clockMs:600000,running:false,t0:0,showStats:false,autoHl:true,flash:null,tmShow:null,sport:'basket',vb:{sets:{h:0,a:0},hist:[],serve:null,setNo:1,best:5,over:false},
  title:'UNSS · Journal Neuget\'s',p:{h:mkP(12),a:mkP(12)},
  h:{n:'Lycée',s:0,f:0,t:0,c:'#e63946'},a:{n:'Adversaire',s:0,f:0,t:0,c:'#1d70f5'}});
 let S;try{S=Object.assign(def(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=def()}
@@ -72,61 +74,75 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}bc.postMessage(S);render()}
 const per=()=>S.period>4?'Prol.':'Q'+S.period;
-const hTitle=()=>S.period===2?'Mi-temps':S.period===4?'Fin du match':S.period>4?'Fin de la prolongation':'Fin du Q'+S.period;
+const hTitle=()=>S.sport==='volley'?(S.vb.over?'Fin du match':'Pause · Set '+S.vb.setNo):S.period===2?'Mi-temps':S.period===4?'Fin du match':S.period>4?'Fin de la prolongation':'Fin du Q'+S.period;
 const LBL={1:'Lancer franc',2:'Panier à 2 points',3:'Panier à 3 points'};
 const dots=(n,max,cls)=>Array.from({length:max},(_,i)=>'<span class="dot '+(i<n?cls:'')+'"></span>').join('');
 let prev={h:0,a:0},hlShown=false;
 const flashOn=()=>S.flash&&Date.now()-S.flash.ts<6000;
 
 function renderOv(){
+ const vb=S.sport==='volley';
  const pop=k=>S[k].s!==prev[k]?' pop':'';
  prev={h:S.h.s,a:S.a.s};
  if(S.showStats){
-  const col=k=>`<div class="col" style="--c:${S[k].c}"><div class="pl h"><span>N°</span><span>Joueur</span><span>Points</span><span>Fautes</span></div>`+
-   (S.p[k].filter(p=>p.n||p.name).sort((a,b)=>b.pts-a.pts).map(p=>`<div class="pl"><i>${esc(p.n)}</i><span>${esc(p.name)}</span><b>${p.pts}</b><em>${p.f||0}</em></div>`).join('')||'<div class="pl"><i></i><span>—</span></div>')+'</div>';
+  const col=k=>`<div class="col" style="--c:${S[k].c}"><div class="pl h"><span>N°</span><span>Joueur</span><span>Points</span>${vb?'':'<span>Fautes</span>'}</div>`+
+   (S.p[k].filter(p=>p.n||p.name).sort((a,b)=>b.pts-a.pts).map(p=>`<div class="pl"><i>${esc(p.n)}</i><span>${esc(p.name)}</span><b>${p.pts}</b>${vb?'':'<em>'+(p.f||0)+'</em>'}</div>`).join('')||'<div class="pl"><i></i><span>—</span></div>')+'</div>';
   $('app').innerHTML=`<div class="half"><div class="hpill">${hTitle()}</div>
-   <div class="hsc"><div class="hn" style="--c:${S.h.c}">${esc(S.h.n)}</div><div class="hs">${S.h.s}</div><div class="hs">${S.a.s}</div><div class="hn" style="--c:${S.a.c}">${esc(S.a.n)}</div></div>
-   <div class="cols${Math.max(S.p.h.filter(p=>p.n||p.name).length,S.p.a.filter(p=>p.n||p.name).length)>12?' dense':''}">${col('h')}${col('a')}</div></div>`;
+   <div class="hsc"><div class="hn" style="--c:${S.h.c}">${esc(S.h.n)}</div><div class="hs">${vb?S.vb.sets.h:S.h.s}</div><div class="hs">${vb?S.vb.sets.a:S.a.s}</div><div class="hn" style="--c:${S.a.c}">${esc(S.a.n)}</div></div>
+   ${vb&&S.vb.hist.length?'<div class="hist">'+S.vb.hist.map(x=>x[0]+' - '+x[1]).join('   ·   ')+'</div>':''}<div class="cols${Math.max(S.p.h.filter(p=>p.n||p.name).length,S.p.a.filter(p=>p.n||p.name).length)>12?' dense':''}${vb?' vb':''}">${col('h')}${col('a')}</div></div>`;
   return}
- const team=(k,r)=>`<div class="tb${r?' r':''}" style="--c:${S[k].c}"><span class="n">${esc(S[k].n)}</span><span class="s${pop(k)}">${S[k].s}</span></div>`;
- const sub=k=>`Fautes ${dots(S[k].f,5,S[k].f>=5?'red':'on')} · TM ${dots(S[k].t,3,'on')}`;
+ const team=(k,r)=>`<div class="tb${r?' r':''}" style="--c:${S[k].c}"><span class="n">${esc(S[k].n)}${vb&&S.vb.serve===k?' 🏐':''}</span><span class="s${pop(k)}">${S[k].s}</span></div>`;
+ const sub=k=>vb?'TM '+dots(S[k].t,2,'on'):`Fautes ${dots(S[k].f,5,S[k].f>=5?'red':'on')} · TM ${dots(S[k].t,3,'on')}`;
  hlShown=!!flashOn();
  let top=`<div class="chip">${esc(S.title)}</div>`;
  if(hlShown){const f=S.flash,p=S.p[f.k][f.i]||{pts:0};
-  top=`<div class="hl"><div class="a" style="--c:${S[f.k].c}"><b>${p.n?'#'+esc(p.n)+' ':''}${esc(p.name||'Joueur')}</b><small>${LBL[f.d]||''}</small></div><div class="b"><b>${p.pts}</b><small>PTS</small></div></div>`}
+  top=`<div class="hl"><div class="a" style="--c:${S[f.k].c}"><b>${p.n?'#'+esc(p.n)+' ':''}${esc(p.name||'Joueur')}</b><small>${vb?'Point':LBL[f.d]||''}</small></div><div class="b"><b>${p.pts}</b><small>PTS</small></div></div>`}
  const tm=S.tmShow?`<div class="tmb"><div style="background:${S[S.tmShow].c}"><small>${esc(S[S.tmShow].n)}</small><b>TEMPS MORT</b></div><div class="sc"><span style="background:${S.h.c}">${S.h.s}</span><span style="background:${S.a.c}">${S.a.s}</span></div></div>`:'';
  $('app').innerHTML=tm+`<div class="wrap">${top}
- <div class="bar">${team('h')}<div class="mid"><div class="per">${per()}</div><div class="clk">${fmt(rem())}</div></div>${team('a',1)}</div>
- <div class="sub"><span>${sub('h')}</span><span>${sub('a')}</span></div></div>`;
+ <div class="bar">${team('h')}<div class="mid"><div class="per">${vb?'Set '+S.vb.setNo:per()}</div><div class="clk">${vb?S.vb.sets.h+' - '+S.vb.sets.a:fmt(rem())}</div></div>${team('a',1)}</div>
+ <div class="sub"><span>${sub('h')}</span>${vb&&S.vb.hist.length?'<span>'+S.vb.hist.map(x=>x[0]+'-'+x[1]).join(' · ')+'</span>':''}<span>${sub('a')}</span></div></div>`;
 }
-const tickOv=()=>{if(!S.showStats&&hlShown!==!!flashOn())return renderOv();const c=document.querySelector('.clk');if(c)c.textContent=fmt(rem())};
+const tickOv=()=>{if(!S.showStats&&hlShown!==!!flashOn())return renderOv();const c=document.querySelector('.clk');if(c&&S.sport!=='volley')c.textContent=fmt(rem())};
 
 /* ---- actions ---- */
-const add=(k,f,d)=>{S[k][f]=Math.max(0,S[k][f]+d);save()};
-function pl(k,i,d){const P=S.p[k][i];if(P.pts+d<0)return;P.pts+=d;S[k].s=Math.max(0,S[k].s+d);if(d>0&&S.autoHl)S.flash={k,i,d,ts:Date.now()};save()}
+const add=(k,f,d)=>{S[k][f]=Math.max(0,S[k][f]+d);if(f==='s'&&d>0&&S.sport==='volley')S.vb.serve=k;save()};
+function pl(k,i,d){const P=S.p[k][i];if(P.pts+d<0)return;P.pts+=d;S[k].s=Math.max(0,S[k].s+d);if(d>0&&S.sport==='volley')S.vb.serve=k;if(d>0&&S.autoHl)S.flash={k,i,d,ts:Date.now()};save()}
 function pf(k,i,d){const P=S.p[k][i];P.f=Math.max(0,(P.f||0)+d);S[k].f=Math.max(0,S[k].f+d);save()}
 function addP(k){S.p[k].push({n:'',name:'',pts:0,f:0});save()}
 function delP(k,i){const P=S.p[k][i];if((P.pts||P.f)&&!confirm('Ce joueur a des points ou des fautes. Le supprimer quand même ?'))return;S.p[k].splice(i,1);if(S.flash)S.flash=null;save()}
 function tm(k){S[k].t++;if(S.running){S.clockMs=rem();S.running=false}S.tmShow=k;save()}
 function clock(){if(S.running){S.clockMs=rem();S.running=false}else if(S.clockMs>0){S.t0=Date.now();S.running=true}S.tmShow=null;save()}
 function setClock(){const [m,s]=$('tm').value.split(':').map(Number);S.running=false;S.clockMs=((m||0)*60+(s||0))*1000;save()}
-function reset(){if(confirm('Remettre le match à zéro ?')){const o=S;S={...def(),title:o.title,autoHl:o.autoHl,h:{...def().h,n:o.h.n,c:o.h.c},a:{...def().a,n:o.a.n,c:o.a.c}};
+function reset(){if(confirm('Remettre le match à zéro ?')){const o=S;S={...def(),title:o.title,autoHl:o.autoHl,sport:o.sport,vb:{...def().vb,best:o.vb.best},h:{...def().h,n:o.h.n,c:o.h.c},a:{...def().a,n:o.a.n,c:o.a.c}};
  ['h','a'].forEach(k=>S.p[k]=o.p[k].map(p=>({...p,pts:0,f:0})));save()}}
+const setSport=v=>{S.sport=v;S.tmShow=null;S.flash=null;save()};
+const setBest=n=>{S.vb.best=n;save()};
+const setServe=k=>{S.vb.serve=S.vb.serve===k?null:k;save()};
+function endSet(){const v=S.vb;if(v.over)return;const h=S.h.s,a=S.a.s;if(h===a){alert('Égalité : impossible de terminer le set.');return}
+ if(!confirm('Valider le set '+v.setNo+' : '+h+' - '+a+' ?'))return;const w=h>a?'h':'a';
+ v.hist.push([h,a]);v.sets[w]++;S.tmShow=null;S.flash=null;
+ if(v.sets[w]>=Math.ceil(v.best/2))v.over=true;else{v.setNo++;S.h.s=0;S.a.s=0;S.h.t=0;S.a.t=0}save()}
+function undoSet(){const v=S.vb;if(!v.hist.length)return;const [h,a]=v.hist.pop();v.sets[h>a?'h':'a']--;S.h.s=h;S.a.s=a;S.flash=null;if(v.over)v.over=false;else v.setNo--;save()}
 const field=(k,f,v)=>{S[k][f]=v;save()};
 
 function renderCt(){
+ const vb=S.sport==='volley',tgt=S.vb.setNo>=S.vb.best?15:25;
  if(document.activeElement&&document.activeElement.tagName==='INPUT'&&document.activeElement.type!=='checkbox')return updClock();
- const players=k=>`<h3>Joueurs (${S.p[k].length})</h3>`+S.p[k].map((p,i)=>`<div class="row pr"><input class="nm" placeholder="n°" value="${esc(p.n)}" onchange="S.p['${k}'][${i}].n=this.value;save()"><input placeholder="Nom" value="${esc(p.name)}" onchange="S.p['${k}'][${i}].name=this.value;save()"><b>${p.pts}</b><button onclick="pl('${k}',${i},1)">+1</button><button onclick="pl('${k}',${i},2)">+2</button><button onclick="pl('${k}',${i},3)">+3</button><button onclick="pl('${k}',${i},-1)">−1</button><button class="warn" title="Faute +1" onclick="pf('${k}',${i},1)">F${p.f||0}</button><button title="Faute −1" onclick="pf('${k}',${i},-1)">−F</button><button class="x" title="Supprimer ce joueur" onclick="delP('${k}',${i})">✕</button></div>`).join('')+`<button class="big" onclick="addP('${k}')">+ Ajouter un joueur</button>`;
+ const players=k=>`<h3>Joueurs (${S.p[k].length})</h3>`+S.p[k].map((p,i)=>`<div class="row pr"><input class="nm" placeholder="n°" value="${esc(p.n)}" onchange="S.p['${k}'][${i}].n=this.value;save()"><input placeholder="Nom" value="${esc(p.name)}" onchange="S.p['${k}'][${i}].name=this.value;save()"><b>${p.pts}</b><button onclick="pl('${k}',${i},1)">+1</button>${vb?'':`<button onclick="pl('${k}',${i},2)">+2</button><button onclick="pl('${k}',${i},3)">+3</button>`}<button onclick="pl('${k}',${i},-1)">−1</button>${vb?'':`<button class="warn" title="Faute +1" onclick="pf('${k}',${i},1)">F${p.f||0}</button><button title="Faute −1" onclick="pf('${k}',${i},-1)">−F</button>`}<button class="x" title="Supprimer ce joueur" onclick="delP('${k}',${i})">✕</button></div>`).join('')+`<button class="big" onclick="addP('${k}')">+ Ajouter un joueur</button>`;
  const col=k=>`<div class="card"><div class="row" style="flex-wrap:nowrap"><input value="${esc(S[k].n)}" onchange="field('${k}','n',this.value)"><input type="color" style="width:50px" value="${S[k].c}" onchange="field('${k}','c',this.value)"></div>
- <div class="big-n">${S[k].s}</div><div style="text-align:center">
- <button onclick="add('${k}','s',3)">+3</button><button onclick="add('${k}','s',2)">+2</button><button onclick="add('${k}','s',1)">+1</button><button onclick="add('${k}','s',-1)">−1</button></div>
+ <div class="big-n">${S[k].s}</div>${vb?`<div style="text-align:center;color:#ffd166">Sets gagnés : ${S.vb.sets[k]}</div>`:''}<div style="text-align:center">
+ ${vb?'':`<button onclick="add('${k}','s',3)">+3</button><button onclick="add('${k}','s',2)">+2</button>`}<button onclick="add('${k}','s',1)">+1</button><button onclick="add('${k}','s',-1)">−1</button></div>
  <h3>Temps morts (${S[k].t})</h3><button class="warn" onclick="tm('${k}')">Appeler un temps mort</button><button onclick="add('${k}','t',-1)">−</button>
- <h3>Fautes d’équipe (${S[k].f})</h3><button onclick="add('${k}','f',1)">+</button><button onclick="add('${k}','f',-1)">−</button>
+ ${vb?`<h3>Service</h3><button class="${S.vb.serve===k?'big':''}" onclick="setServe('${k}')">🏐 Service${S.vb.serve===k?' (en cours)':''}</button>`:`<h3>Fautes d’équipe (${S[k].f})</h3><button onclick="add('${k}','f',1)">+</button><button onclick="add('${k}','f',-1)">−</button>`}
  ${players(k)}</div>`;
  $('app').innerHTML=`<div class="row"><input style="flex:1" value="${esc(S.title)}" onchange="S.title=this.value;save()"></div>
- <h3>Chrono · <span id="cl" style="font-size:22px"></span></h3>
+ <div class="row" style="margin-top:6px"><button class="${vb?'':'big'}" onclick="setSport('basket')">🏀 Basket</button><button class="${vb?'big':''}" onclick="setSport('volley')">🏐 Volley</button></div>
+ ${vb?`<h3>Volley · Set ${S.vb.setNo}${S.vb.over?' · match terminé':''} · sets ${S.vb.sets.h}-${S.vb.sets.a}</h3>
+ <div class="row"><button class="big" onclick="endSet()">Terminer le set (${S.h.s}-${S.a.s})</button><button onclick="undoSet()">Annuler le dernier set</button>
+ <button class="${S.vb.best===3?'big':''}" onclick="setBest(3)">Au meilleur des 3</button><button class="${S.vb.best===5?'big':''}" onclick="setBest(5)">Au meilleur des 5</button></div>
+ <small>Objectif du set : ${tgt} points avec 2 d’écart. Le service passe à l’équipe qui marque.</small>`:`<h3>Chrono · <span id="cl" style="font-size:22px"></span></h3>
  <div class="row"><button id="pb" onclick="clock()"></button><input id="tm" style="width:90px" value="10:00"><button onclick="setClock()">Régler</button>
- <button onclick="S.period=Math.max(1,S.period-1);save()">Période −</button><button onclick="S.period++;save()">Période +</button></div>
+ <button onclick="S.period=Math.max(1,S.period-1);save()">Période −</button><button onclick="S.period++;save()">Période +</button></div>`}
  <div class="row" style="margin-top:6px"><button class="${S.showStats?'stop':'big'}" onclick="S.showStats=!S.showStats;save()">${S.showStats?'Masquer l’écran stats':'Afficher l’écran stats (mi-temps)'}</button>
  <label><input type="checkbox" ${S.autoHl?'checked':''} onchange="S.autoHl=this.checked;save()">Afficher le marqueur après chaque panier</label></div>
  ${S.tmShow?`<div class="row" style="margin-top:6px"><button class="stop" onclick="S.tmShow=null;save()">Fin du temps mort (retirer le bandeau)</button></div>`:''}
@@ -140,7 +156,7 @@ const render=()=>mode==='ct'?renderCt():renderOv();
 bc.onmessage=e=>{S=e.data;render()};
 addEventListener('storage',e=>{if(e.key===KEY){S=JSON.parse(e.newValue);render()}});
 addEventListener('hashchange',()=>location.reload());
-if(mode==='ct')addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();clock()}});
+if(mode==='ct')addEventListener('keydown',e=>{if(e.code==='Space'&&S.sport!=='volley'&&e.target.tagName!=='INPUT'){e.preventDefault();clock()}});
 setInterval(()=>{
  if(S.running&&rem()===0&&mode==='ct'){S.clockMs=0;S.running=false;save()}
  mode==='ct'?updClock():tickOv()},200);
